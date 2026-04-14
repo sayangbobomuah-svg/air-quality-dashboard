@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Air Quality Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body style="background:#0f172a; color:white; text-align:center; font-family:sans-serif;">
+
+<h1>🌫 AIR QUALITY MONITOR</h1>
+
+<h2 id="pm25">PM2.5: --</h2>
+<h2 id="pm10">PM10: --</h2>
+<h2 id="tvoc">TVOC: --</h2>
+
+<canvas id="chart" width="300" height="150"></canvas>
+
+<script>
+
+async function loadData() {
+
+  let res = await fetch("https://api.thingspeak.com/channels/3339624/feeds.json?results=20");
+  let data = await res.json();
+
+  let feeds = data.feeds;
+
+  let pm25 = feeds.map(f => f.field1);
+  let pm10 = feeds.map(f => f.field2);
+  let tvoc = feeds.map(f => f.field3);
+  let labels = feeds.map(f => f.created_at.substring(11,19));
+
+  // latest value
+  document.getElementById("pm25").innerText = "PM2.5: " + pm25.at(-1);
+  document.getElementById("pm10").innerText = "PM10: " + pm10.at(-1);
+  document.getElementById("tvoc").innerText = "TVOC: " + tvoc.at(-1);
+
+  new Chart(document.getElementById("chart"), {
+    type: "line",
+    data: {
+      labels: labels,
+      datasets: [
+        { label: "PM2.5", data: pm25, borderColor: "lime" },
+        { label: "PM10", data: pm10, borderColor: "orange" },
+        { label: "TVOC", data: tvoc, borderColor: "violet" }
+      ]
+    }
+  });
+}
+
+loadData();
+
+setInterval(loadData, 10000);
+
+</script>
+
+</body>
+</html>
