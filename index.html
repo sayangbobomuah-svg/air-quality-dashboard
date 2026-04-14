@@ -1,58 +1,77 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Air Quality Dashboard</title>
+  <title>Air Quality Premium</title>
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
     body {
-      background: linear-gradient(135deg, #020617, #0f172a);
-      color: white;
-      font-family: 'Segoe UI', sans-serif;
-      text-align: center;
       margin: 0;
+      font-family: 'Segoe UI';
+      background: linear-gradient(135deg,#020617,#0f172a);
+      color: white;
+      text-align: center;
     }
 
     h1 {
-      margin-top: 20px;
       color: #38bdf8;
+      margin: 15px;
     }
 
     .container {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 20px;
-      padding: 20px;
+      gap: 15px;
+      padding: 10px;
     }
 
     .card {
-      background: #020617;
+      backdrop-filter: blur(15px);
+      background: rgba(255,255,255,0.05);
       border-radius: 20px;
-      padding: 20px;
-      width: 220px;
+      padding: 15px;
+      width: 300px;
+      max-width: 90%;
       box-shadow: 0 0 20px rgba(0,0,0,0.6);
     }
 
-    .value {
-      font-size: 40px;
-      font-weight: bold;
-    }
-
-    .pm25 { color: #22c55e; }
-    .pm10 { color: #f59e0b; }
-    .tvoc { color: #a855f7; }
-
-    .status-box {
-      margin-top: 20px;
-      font-size: 20px;
-      font-weight: bold;
-    }
-
     canvas {
-      margin-top: 30px;
-      max-width: 90%;
+      width: 100% !important;
+      height: 220px !important;
     }
+
+    #status {
+      font-size: 22px;
+      margin: 10px;
+      font-weight: bold;
+    }
+
+    #alertBox {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: red;
+      padding: 12px;
+      border-radius: 10px;
+      display: none;
+      animation: fadeIn 0.5s;
+    }
+
+    @keyframes fadeIn {
+      from {opacity:0;}
+      to {opacity:1;}
+    }
+
+    /* MOBILE FIX */
+    @media (max-width:600px){
+      .container {
+        flex-direction: column;
+        align-items: center;
+      }
+    }
+
   </style>
 </head>
 
@@ -60,127 +79,148 @@
 
 <h1>🌫 AIR QUALITY MONITOR</h1>
 
+<div id="alertBox">⚠️ HAZARDOUS AIR!</div>
+
 <div class="container">
 
   <div class="card">
-    <h3>PM2.5 (µg/m³)</h3>
-    <div id="pm25" class="value pm25">--</div>
+    <h3>PM2.5</h3>
+    <canvas id="g1"></canvas>
   </div>
 
   <div class="card">
-    <h3>PM10 (µg/m³)</h3>
-    <div id="pm10" class="value pm10">--</div>
+    <h3>PM10</h3>
+    <canvas id="g2"></canvas>
   </div>
 
   <div class="card">
-    <h3>TVOC (ppb)</h3>
-    <div id="tvoc" class="value tvoc">--</div>
+    <h3>TVOC</h3>
+    <canvas id="g3"></canvas>
   </div>
 
 </div>
 
-<div class="status-box" id="status">Status: --</div>
+<div id="status">STATUS: --</div>
 
 <canvas id="chart"></canvas>
 
 <script>
 
 let chart;
+let gauge1, gauge2, gauge3;
 
-function getPM25Status(v) {
-  if (v <= 35) return ["GOOD", "#22c55e"];
-  if (v <= 250) return ["MODERATE", "#facc15"];
-  return ["HAZARDOUS", "#ef4444"];
+function createGauge(ctx, value, max, color, unit){
+
+  return new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [value, max - value],
+        backgroundColor: [color, '#1e293b'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      rotation: -90,
+      circumference: 180,
+      cutout: '70%',
+      animation: {
+        animateRotate: true,
+        duration: 1000
+      },
+      plugins: {
+        tooltip: {enabled:false}
+      }
+    },
+    plugins: [{
+      id: 'text',
+      beforeDraw(chart){
+        const {ctx,width,height} = chart;
+
+        ctx.restore();
+
+        ctx.font = "bold 28px Segoe UI";
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.fillText(value, width/2, height/1.4);
+
+        ctx.font = "14px Segoe UI";
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(unit, width/2, height/1.2);
+
+        ctx.save();
+      }
+    }]
+  });
 }
 
-function getPM10Status(v) {
-  if (v <= 150) return ["GOOD", "#22c55e"];
-  return ["HAZARDOUS", "#ef4444"];
+function getStatus(pm25, pm10, tvoc){
+
+  if(pm25>250 || pm10>150 || tvoc>10000)
+    return ["HAZARDOUS","#ef4444"];
+
+  if(pm25>35 || tvoc>500)
+    return ["MODERATE","#facc15"];
+
+  return ["GOOD","#22c55e"];
 }
 
-function getTVOCStatus(v) {
-  if (v <= 500) return ["GOOD", "#22c55e"];
-  if (v <= 10000) return ["MODERATE", "#facc15"];
-  return ["HAZARDOUS", "#ef4444"];
-}
-
-function getOverallStatus(pm25, pm10, tvoc) {
-
-  let s1 = getPM25Status(pm25)[0];
-  let s2 = getPM10Status(pm10)[0];
-  let s3 = getTVOCStatus(tvoc)[0];
-
-  if (s1 === "HAZARDOUS" || s2 === "HAZARDOUS" || s3 === "HAZARDOUS")
-    return ["HAZARDOUS", "#ef4444"];
-
-  if (s1 === "MODERATE" || s3 === "MODERATE")
-    return ["MODERATE", "#facc15"];
-
-  return ["GOOD", "#22c55e"];
-}
-
-async function loadData() {
+async function loadData(){
 
   let res = await fetch("https://api.thingspeak.com/channels/3339624/feeds.json?results=20");
   let data = await res.json();
 
   let feeds = data.feeds;
 
-  let pm25 = feeds.map(f => Number(f.field1));
-  let pm10 = feeds.map(f => Number(f.field2));
-  let tvoc = feeds.map(f => Number(f.field3));
-  let labels = feeds.map(f => f.created_at.substring(11,19));
+  let pm25 = feeds.map(f=>Number(f.field1));
+  let pm10 = feeds.map(f=>Number(f.field2));
+  let tvoc = feeds.map(f=>Number(f.field3));
 
-  let latestPM25 = pm25.at(-1);
-  let latestPM10 = pm10.at(-1);
-  let latestTVOC = tvoc.at(-1);
+  let labels = feeds.map(f=>{
+    let d = new Date(f.created_at);
+    return d.toLocaleTimeString("en-MY",{hour:'2-digit',minute:'2-digit'});
+  });
 
-  document.getElementById("pm25").innerText = latestPM25;
-  document.getElementById("pm10").innerText = latestPM10;
-  document.getElementById("tvoc").innerText = latestTVOC;
+  let v1 = pm25.at(-1);
+  let v2 = pm10.at(-1);
+  let v3 = tvoc.at(-1);
 
-  // OVERALL STATUS
-  let [statusText, color] = getOverallStatus(latestPM25, latestPM10, latestTVOC);
+  // DESTROY OLD (smooth update)
+  if(gauge1) gauge1.destroy();
+  if(gauge2) gauge2.destroy();
+  if(gauge3) gauge3.destroy();
 
-  let statusEl = document.getElementById("status");
-  statusEl.innerText = "STATUS: " + statusText;
-  statusEl.style.color = color;
+  gauge1 = createGauge(g1, v1,150,"#22c55e","µg/m³");
+  gauge2 = createGauge(g2, v2,150,"#f59e0b","µg/m³");
+  gauge3 = createGauge(g3, v3,500,"#a855f7","ppb");
+
+  let [status,color] = getStatus(v1,v2,v3);
+
+  document.getElementById("status").innerText="STATUS: "+status;
+  document.getElementById("status").style.color=color;
+
+  // ALERT POPUP
+  let alertBox=document.getElementById("alertBox");
+  alertBox.style.display = (status==="HAZARDOUS") ? "block":"none";
 
   // GRAPH
-  if (chart) chart.destroy();
+  if(chart) chart.destroy();
 
-  chart = new Chart(document.getElementById("chart"), {
-    type: "line",
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: "PM2.5",
-          data: pm25,
-          borderColor: "#22c55e",
-          tension: 0.4
-        },
-        {
-          label: "PM10",
-          data: pm10,
-          borderColor: "#f59e0b",
-          tension: 0.4
-        },
-        {
-          label: "TVOC",
-          data: tvoc,
-          borderColor: "#a855f7",
-          tension: 0.4
-        }
+  chart = new Chart(document.getElementById("chart"),{
+    type:"line",
+    data:{
+      labels:labels,
+      datasets:[
+        {label:"PM2.5",data:pm25,borderColor:"#22c55e",tension:0.4},
+        {label:"PM10",data:pm10,borderColor:"#f59e0b",tension:0.4},
+        {label:"TVOC",data:tvoc,borderColor:"#a855f7",tension:0.4}
       ]
     },
-    options: {
-      plugins: {
-        legend: { labels: { color: "white" } }
-      },
-      scales: {
-        x: { ticks: { color: "white" } },
-        y: { ticks: { color: "white" } }
+    options:{
+      plugins:{legend:{labels:{color:"white"}}},
+      scales:{
+        x:{ticks:{color:"white"}},
+        y:{ticks:{color:"white"}}
       }
     }
   });
@@ -188,7 +228,7 @@ async function loadData() {
 }
 
 loadData();
-setInterval(loadData, 10000);
+setInterval(loadData,8000);
 
 </script>
 
