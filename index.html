@@ -1,87 +1,114 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Air Quality Premium</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Air Quality Pro</title>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-  <style>
-    body {
-      margin: 0;
-      font-family: 'Segoe UI';
-      background: linear-gradient(135deg,#020617,#0f172a);
-      color: white;
-      text-align: center;
-    }
+<style>
 
-    h1 {
-      color: #38bdf8;
-      margin: 15px;
-    }
+body{
+  margin:0;
+  font-family:'Segoe UI';
+  background:linear-gradient(135deg,#020617,#0f172a);
+  color:white;
+}
 
-    .container {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 15px;
-      padding: 10px;
-    }
+/* HEADER */
+.header{
+  padding:15px;
+  text-align:center;
+  font-size:18px;
+  color:#38bdf8;
+  font-weight:bold;
+}
 
-    .card {
-      backdrop-filter: blur(15px);
-      background: rgba(255,255,255,0.05);
-      border-radius: 20px;
-      padding: 15px;
-      width: 300px;
-      max-width: 90%;
-      box-shadow: 0 0 20px rgba(0,0,0,0.6);
-    }
+/* MAIN CARD (AQI STYLE) */
+.main-card{
+  margin:15px;
+  padding:20px;
+  border-radius:25px;
+  backdrop-filter:blur(20px);
+  background:rgba(255,255,255,0.05);
+  text-align:center;
+}
 
-    canvas {
-      width: 100% !important;
-      height: 220px !important;
-    }
+.aqi{
+  font-size:60px;
+  font-weight:bold;
+}
 
-    #status {
-      font-size: 22px;
-      margin: 10px;
-      font-weight: bold;
-    }
+.status{
+  margin-top:10px;
+  padding:6px 14px;
+  border-radius:20px;
+  display:inline-block;
+}
 
-    #alertBox {
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      background: red;
-      padding: 12px;
-      border-radius: 10px;
-      display: none;
-      animation: fadeIn 0.5s;
-    }
+/* MINI GRID */
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  padding:12px;
+}
 
-    @keyframes fadeIn {
-      from {opacity:0;}
-      to {opacity:1;}
-    }
+.card{
+  background:rgba(255,255,255,0.05);
+  backdrop-filter:blur(15px);
+  border-radius:18px;
+  padding:10px;
+  text-align:center;
+}
 
-    /* MOBILE FIX */
-    @media (max-width:600px){
-      .container {
-        flex-direction: column;
-        align-items: center;
-      }
-    }
+.card h3{
+  font-size:14px;
+}
 
-  </style>
+/* TVOC full */
+.full{
+  grid-column: span 2;
+}
+
+/* GAUGE */
+canvas{
+  width:100%!important;
+  height:130px!important;
+}
+
+/* GRAPH */
+#chart{
+  height:200px!important;
+  margin:10px;
+}
+
+/* ALERT */
+#alert{
+  position:fixed;
+  top:20px;
+  right:20px;
+  background:red;
+  padding:10px;
+  border-radius:10px;
+  display:none;
+}
+
+</style>
 </head>
 
 <body>
 
-<h1>🌫 AIR QUALITY MONITOR</h1>
+<div class="header">🌫 AIR QUALITY</div>
 
-<div id="alertBox">⚠️ HAZARDOUS AIR!</div>
+<div id="alert">⚠️ Hazardous Air!</div>
 
-<div class="container">
+<div class="main-card">
+  <div id="aqi" class="aqi">--</div>
+  <div id="status" class="status">--</div>
+</div>
+
+<div class="grid">
 
   <div class="card">
     <h3>PM2.5</h3>
@@ -93,60 +120,48 @@
     <canvas id="g2"></canvas>
   </div>
 
-  <div class="card">
+  <div class="card full">
     <h3>TVOC</h3>
     <canvas id="g3"></canvas>
   </div>
 
 </div>
 
-<div id="status">STATUS: --</div>
-
 <canvas id="chart"></canvas>
 
 <script>
 
-let chart;
-let gauge1, gauge2, gauge3;
+let g1c,g2c,g3c,lineChart;
 
-function createGauge(ctx, value, max, color, unit){
-
-  return new Chart(ctx, {
-    type: 'doughnut',
-    data: {
-      datasets: [{
-        data: [value, max - value],
-        backgroundColor: [color, '#1e293b'],
-        borderWidth: 0
-      }]
+// ===== GAUGE =====
+function gauge(ctx,val,max,color,unit){
+  return new Chart(ctx,{
+    type:'doughnut',
+    data:{datasets:[{
+      data:[val,max-val],
+      backgroundColor:[color,'#1e293b'],
+      borderWidth:0
+    }]},
+    options:{
+      rotation:-90,
+      circumference:180,
+      cutout:'75%',
+      plugins:{tooltip:{enabled:false}},
+      animation:{duration:800}
     },
-    options: {
-      rotation: -90,
-      circumference: 180,
-      cutout: '70%',
-      animation: {
-        animateRotate: true,
-        duration: 1000
-      },
-      plugins: {
-        tooltip: {enabled:false}
-      }
-    },
-    plugins: [{
-      id: 'text',
+    plugins:[{
       beforeDraw(chart){
-        const {ctx,width,height} = chart;
-
+        let {ctx,width,height}=chart;
         ctx.restore();
 
-        ctx.font = "bold 28px Segoe UI";
-        ctx.fillStyle = "#fff";
-        ctx.textAlign = "center";
-        ctx.fillText(value, width/2, height/1.4);
+        ctx.font="bold 20px Segoe UI";
+        ctx.fillStyle="#fff";
+        ctx.textAlign="center";
+        ctx.fillText(val,width/2,height/1.4);
 
-        ctx.font = "14px Segoe UI";
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillText(unit, width/2, height/1.2);
+        ctx.font="12px Segoe UI";
+        ctx.fillStyle="#94a3b8";
+        ctx.fillText(unit,width/2,height/1.2);
 
         ctx.save();
       }
@@ -154,7 +169,8 @@ function createGauge(ctx, value, max, color, unit){
   });
 }
 
-function getStatus(pm25, pm10, tvoc){
+// ===== STATUS =====
+function getStatus(pm25,pm10,tvoc){
 
   if(pm25>250 || pm10>150 || tvoc>10000)
     return ["HAZARDOUS","#ef4444"];
@@ -165,48 +181,55 @@ function getStatus(pm25, pm10, tvoc){
   return ["GOOD","#22c55e"];
 }
 
+// ===== AQI (simple logic) =====
+function calcAQI(pm25){
+  return Math.round(pm25); // simple version for UI
+}
+
+// ===== LOAD DATA =====
 async function loadData(){
 
-  let res = await fetch("https://api.thingspeak.com/channels/3339624/feeds.json?results=20");
-  let data = await res.json();
+  let res=await fetch("https://api.thingspeak.com/channels/3339624/feeds.json?results=20");
+  let data=await res.json();
 
-  let feeds = data.feeds;
+  let f=data.feeds;
 
-  let pm25 = feeds.map(f=>Number(f.field1));
-  let pm10 = feeds.map(f=>Number(f.field2));
-  let tvoc = feeds.map(f=>Number(f.field3));
+  let pm25=f.map(x=>+x.field1);
+  let pm10=f.map(x=>+x.field2);
+  let tvoc=f.map(x=>+x.field3);
 
-  let labels = feeds.map(f=>{
-    let d = new Date(f.created_at);
+  let labels=f.map(x=>{
+    let d=new Date(x.created_at);
     return d.toLocaleTimeString("en-MY",{hour:'2-digit',minute:'2-digit'});
   });
 
-  let v1 = pm25.at(-1);
-  let v2 = pm10.at(-1);
-  let v3 = tvoc.at(-1);
+  let v1=pm25.at(-1);
+  let v2=pm10.at(-1);
+  let v3=tvoc.at(-1);
 
-  // DESTROY OLD (smooth update)
-  if(gauge1) gauge1.destroy();
-  if(gauge2) gauge2.destroy();
-  if(gauge3) gauge3.destroy();
+  if(g1c) g1c.destroy();
+  if(g2c) g2c.destroy();
+  if(g3c) g3c.destroy();
 
-  gauge1 = createGauge(g1, v1,150,"#22c55e","µg/m³");
-  gauge2 = createGauge(g2, v2,150,"#f59e0b","µg/m³");
-  gauge3 = createGauge(g3, v3,500,"#a855f7","ppb");
+  g1c=gauge(g1,v1,150,"#22c55e","µg/m³");
+  g2c=gauge(g2,v2,150,"#f59e0b","µg/m³");
+  g3c=gauge(g3,v3,500,"#a855f7","ppb");
 
-  let [status,color] = getStatus(v1,v2,v3);
+  let [status,color]=getStatus(v1,v2,v3);
 
-  document.getElementById("status").innerText="STATUS: "+status;
-  document.getElementById("status").style.color=color;
+  document.getElementById("status").innerText=status;
+  document.getElementById("status").style.background=color;
 
-  // ALERT POPUP
-  let alertBox=document.getElementById("alertBox");
-  alertBox.style.display = (status==="HAZARDOUS") ? "block":"none";
+  document.getElementById("aqi").innerText=calcAQI(v1);
+
+  // ALERT
+  document.getElementById("alert").style.display =
+    (status==="HAZARDOUS")?"block":"none";
 
   // GRAPH
-  if(chart) chart.destroy();
+  if(lineChart) lineChart.destroy();
 
-  chart = new Chart(document.getElementById("chart"),{
+  lineChart=new Chart(document.getElementById("chart"),{
     type:"line",
     data:{
       labels:labels,
@@ -219,8 +242,8 @@ async function loadData(){
     options:{
       plugins:{legend:{labels:{color:"white"}}},
       scales:{
-        x:{ticks:{color:"white"}},
-        y:{ticks:{color:"white"}}
+        x:{ticks:{color:"#94a3b8"}},
+        y:{ticks:{color:"#94a3b8"}}
       }
     }
   });
