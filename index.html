@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -28,7 +29,8 @@ body{
   overflow-x:hidden;
 }
 
-/* ===== APP CONTAINER ===== */
+/* ===== APP ===== */
+
 .app{
   max-width:430px;
   margin:auto;
@@ -36,6 +38,7 @@ body{
 }
 
 /* ===== HEADER ===== */
+
 .header{
   display:flex;
   align-items:center;
@@ -77,7 +80,8 @@ body{
   font-weight:600;
 }
 
-/* ===== MAIN AQI CARD ===== */
+/* ===== HERO CARD ===== */
+
 .hero-card{
   position:relative;
   overflow:hidden;
@@ -149,7 +153,8 @@ body{
   border-radius:50%;
 }
 
-/* ===== MINI INFO ===== */
+/* ===== INFO ===== */
+
 .info-row{
   display:grid;
   grid-template-columns:repeat(3,1fr);
@@ -176,6 +181,7 @@ body{
 }
 
 /* ===== SENSOR CARD ===== */
+
 .grid{
   margin-top:20px;
   display:grid;
@@ -221,7 +227,8 @@ canvas{
   width:100% !important;
 }
 
-/* ===== GRAPH ===== */
+/* ===== CHART ===== */
+
 .chart-card{
   margin-top:20px;
   background:rgba(255,255,255,.05);
@@ -242,6 +249,7 @@ canvas{
 }
 
 /* ===== ALERT ===== */
+
 .alert{
   position:fixed;
   top:20px;
@@ -257,6 +265,7 @@ canvas{
 }
 
 /* ===== MOBILE ===== */
+
 @media(max-width:420px){
 
   .aqi{
@@ -297,7 +306,7 @@ canvas{
 
   </div>
 
-  <!-- HERO CARD -->
+  <!-- HERO -->
   <div class="hero-card">
 
     <div class="hero-top">
@@ -305,28 +314,32 @@ canvas{
     </div>
 
     <div id="aqi" class="aqi">--</div>
-    <div class="aqi-label">Air Quality Index</div>
+
+    <div class="aqi-label">
+      Air Quality Index
+    </div>
 
     <div id="status" class="status">
       <div class="dot"></div>
       GOOD
     </div>
 
+    <!-- INFO -->
     <div class="info-row">
 
       <div class="info-box">
         <p>Temperature</p>
-        <h3>29°C</h3>
+        <h3 id="temp">--°C</h3>
       </div>
 
       <div class="info-box">
         <p>Humidity</p>
-        <h3>68%</h3>
+        <h3 id="hum">--%</h3>
       </div>
 
       <div class="info-box">
         <p>Updated</p>
-        <h3>Now</h3>
+        <h3 id="updated">--</h3>
       </div>
 
     </div>
@@ -374,7 +387,7 @@ canvas{
 
   </div>
 
-  <!-- GRAPH -->
+  <!-- CHART -->
   <div class="chart-card">
 
     <div class="chart-title">
@@ -393,22 +406,29 @@ let lineChart;
 let g1c,g2c,g3c;
 
 /* ===== GAUGE ===== */
+
 function gauge(ctx,val,max,color,unit){
 
   return new Chart(ctx,{
+
     type:'doughnut',
 
     data:{
       datasets:[{
         data:[val,max-val],
-        backgroundColor:[color,'rgba(255,255,255,.06)'],
+        backgroundColor:[
+          color,
+          'rgba(255,255,255,.06)'
+        ],
         borderWidth:0,
         borderRadius:20
       }]
     },
 
     options:{
+
       responsive:true,
+
       plugins:{
         legend:{display:false},
         tooltip:{enabled:false}
@@ -417,9 +437,11 @@ function gauge(ctx,val,max,color,unit){
       rotation:-90,
       circumference:180,
       cutout:'78%'
+
     },
 
     plugins:[{
+
       id:'text',
 
       beforeDraw(chart){
@@ -438,12 +460,17 @@ function gauge(ctx,val,max,color,unit){
         ctx.fillText(unit,width/2,height/1.18);
 
         ctx.save();
+
       }
+
     }]
+
   });
+
 }
 
 /* ===== STATUS ===== */
+
 function getStatus(pm25,pm10,tvoc){
 
   if(pm25>250 || pm10>150 || tvoc>10000)
@@ -456,31 +483,41 @@ function getStatus(pm25,pm10,tvoc){
     return ["MODERATE","#facc15"];
 
   return ["GOOD","#22c55e"];
+
 }
 
 /* ===== AQI ===== */
+
 function calcAQI(pm25){
   return Math.round(pm25);
 }
 
 /* ===== LOAD DATA ===== */
+
 async function loadData(){
 
-  let res=await fetch(
+  let res = await fetch(
   "https://api.thingspeak.com/channels/3339624/feeds.json?results=20"
   );
 
-  let data=await res.json();
+  let data = await res.json();
 
-  let f=data.feeds;
+  let f = data.feeds;
 
-  let pm25=f.map(x=>+x.field1);
-  let pm10=f.map(x=>+x.field2);
-  let tvoc=f.map(x=>+x.field3);
+  /* ===== GET DATA ===== */
 
-  let labels=f.map(x=>{
+  let pm25 = f.map(x=>+x.field1);
+  let pm10 = f.map(x=>+x.field2);
+  let tvoc = f.map(x=>+x.field3);
 
-    let d=new Date(x.created_at);
+  let temp = f.map(x=>+x.field4);
+  let hum = f.map(x=>+x.field5);
+
+  /* ===== LABEL ===== */
+
+  let labels = f.map(x=>{
+
+    let d = new Date(x.created_at);
 
     return d.toLocaleTimeString("en-MY",{
       hour:'2-digit',
@@ -489,44 +526,98 @@ async function loadData(){
 
   });
 
-  let v1=pm25.at(-1);
-  let v2=pm10.at(-1);
-  let v3=tvoc.at(-1);
+  /* ===== LATEST VALUE ===== */
 
-  /* DESTROY OLD */
+  let v1 = pm25.at(-1);
+  let v2 = pm10.at(-1);
+  let v3 = tvoc.at(-1);
+
+  let t = temp.at(-1);
+  let h = hum.at(-1);
+
+  /* ===== UPDATE INFO ===== */
+
+  document.getElementById("temp").innerText =
+  t + "°C";
+
+  document.getElementById("hum").innerText =
+  h + "%";
+
+  let lastTime = new Date(f.at(-1).created_at);
+
+  document.getElementById("updated").innerText =
+  lastTime.toLocaleTimeString("en-MY",{
+    hour:'2-digit',
+    minute:'2-digit'
+  });
+
+  /* ===== DESTROY OLD ===== */
+
   if(g1c) g1c.destroy();
   if(g2c) g2c.destroy();
   if(g3c) g3c.destroy();
 
-  g1c=gauge(g1,v1,150,"#22c55e","µg/m³");
-  g2c=gauge(g2,v2,150,"#f59e0b","µg/m³");
-  g3c=gauge(g3,v3,500,"#a855f7","ppb");
+  /* ===== CREATE GAUGE ===== */
 
-  /* STATUS */
-  let [status,color]=getStatus(v1,v2,v3);
+  g1c = gauge(
+    g1,
+    v1,
+    150,
+    "#22c55e",
+    "µg/m³"
+  );
 
-  document.getElementById("status").innerHTML=
+  g2c = gauge(
+    g2,
+    v2,
+    150,
+    "#f59e0b",
+    "µg/m³"
+  );
+
+  g3c = gauge(
+    g3,
+    v3,
+    500,
+    "#a855f7",
+    "ppb"
+  );
+
+  /* ===== STATUS ===== */
+
+  let [status,color] =
+  getStatus(v1,v2,v3);
+
+  document.getElementById("status").innerHTML =
   `<div class="dot"></div>${status}`;
 
-  document.getElementById("status").style.background=color;
+  document.getElementById("status").style.background =
+  color;
 
-  document.getElementById("aqi").innerText=
+  /* ===== AQI ===== */
+
+  document.getElementById("aqi").innerText =
   calcAQI(v1);
 
-  /* ALERT */
-  document.getElementById("alertBox").style.display=
+  /* ===== ALERT ===== */
+
+  document.getElementById("alertBox").style.display =
   (status==="HAZARDOUS")
   ? "block"
   : "none";
 
-  /* CHART */
-  if(lineChart) lineChart.destroy();
+  /* ===== CHART ===== */
 
-  lineChart=new Chart(document.getElementById("chart"),{
+  if(lineChart)
+  lineChart.destroy();
+
+  lineChart = new Chart(
+  document.getElementById("chart"),{
 
     type:"line",
 
     data:{
+
       labels:labels,
 
       datasets:[
@@ -556,6 +647,7 @@ async function loadData(){
         }
 
       ]
+
     },
 
     options:{
@@ -563,6 +655,7 @@ async function loadData(){
       responsive:true,
 
       plugins:{
+
         legend:{
           labels:{
             color:"#e2e8f0",
@@ -570,6 +663,7 @@ async function loadData(){
             pointStyle:'circle'
           }
         }
+
       },
 
       scales:{
@@ -600,9 +694,12 @@ async function loadData(){
 
 }
 
+/* ===== FIRST LOAD ===== */
+
 loadData();
 
-/* AUTO REFRESH */
+/* ===== AUTO REFRESH ===== */
+
 setInterval(loadData,15000);
 
 </script>
