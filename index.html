@@ -177,7 +177,8 @@ body{
 }
 
 .info-box h3{
-  font-size:18px;
+  font-size:15px;
+  line-height:1.4;
 }
 
 /* ===== SENSOR CARD ===== */
@@ -293,11 +294,15 @@ canvas{
   <div class="header">
 
     <div class="logo-wrap">
-      <div class="logo">🌫</div>
+
+      <div class="logo">
+        🌫
+      </div>
 
       <div>
         <h1>Air Quality</h1>
       </div>
+
     </div>
 
     <div class="live">
@@ -543,10 +548,15 @@ async function loadData(){
   document.getElementById("hum").innerText =
   h + "%";
 
+  /* ===== UPDATED DATE & TIME ===== */
+
   let lastTime = new Date(f.at(-1).created_at);
 
   document.getElementById("updated").innerText =
-  lastTime.toLocaleTimeString("en-MY",{
+  lastTime.toLocaleString("en-MY",{
+    day:'2-digit',
+    month:'short',
+    year:'numeric',
     hour:'2-digit',
     minute:'2-digit'
   });
